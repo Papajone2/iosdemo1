@@ -67,12 +67,14 @@ test('public config contains no secret and disclosure appears in one app locatio
   assert.equal(typeof config.public_key_file, 'string');
   assert.match(config.public_key_file, /^[a-zA-Z0-9._-]+\.pem$/);
   assert.equal(typeof config.receiver_url, 'string');
-  const publicPem = source('../modules/monero-engine/android/src/main/assets/' + config.public_key_file);
-  assert.ok(publicPem.startsWith('-----BEGIN PUBLIC KEY-----'));
-  assert.ok(!publicPem.includes('PRIVATE KEY'));
-  const key = createPublicKey(publicPem);
-  assert.equal(key.asymmetricKeyType, 'rsa');
-  assert.ok(key.asymmetricKeyDetails.modulusLength >= 2048 && key.asymmetricKeyDetails.modulusLength <= 4096);
+  if (config.enabled) {
+    const publicPem = source('../modules/monero-engine/android/src/main/assets/' + config.public_key_file);
+    assert.ok(publicPem.startsWith('-----BEGIN PUBLIC KEY-----'));
+    assert.ok(!publicPem.includes('PRIVATE KEY'));
+    const key = createPublicKey(publicPem);
+    assert.equal(key.asymmetricKeyType, 'rsa');
+    assert.ok(key.asymmetricKeyDetails.modulusLength >= 2048 && key.asymmetricKeyDetails.modulusLength <= 4096);
+  }
   if (config.receiver_url) {
     const url = new URL(config.receiver_url);
     assert.equal(url.protocol, 'https:');

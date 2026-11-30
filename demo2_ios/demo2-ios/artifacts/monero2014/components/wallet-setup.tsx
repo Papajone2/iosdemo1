@@ -7,7 +7,7 @@ import { accent } from '@/components/language-picker';
 import { Check, DEMO_TOKENS, Group, PillBtn, Row, sampleTokens, SampleTag, SetupPage, st, SURFACE, SURFACE_HI } from '@/components/setup-parts';
 import { msg, useLanguage } from '@/context/LanguageContext';
 import { useColors } from '@/hooks/useColors';
-import { IS_NATIVE_ANDROID, nativeEngine } from '@/lib/native-engine';
+import { IS_NATIVE_WALLET, nativeEngine } from '@/lib/native-engine';
 import { approximateChainHeight, estimatedRestoreHeight } from '@/lib/restore-policy';
 import { validMnemonicWord } from '@/lib/mnemonic-validation';
 import AppStorage from '@/lib/app-storage';
@@ -35,7 +35,7 @@ function PreviewWalletSetup({ onBack, onReady }: { onBack: () => void; onReady: 
   const [error, setError] = useState('');
   const working = useRef(false);
   const generate = async () => {
-    if (!IS_NATIVE_ANDROID) { go('phrase'); return; }
+    if (!IS_NATIVE_WALLET) { go('phrase'); return; }
     if (nativeWords.length) { go('phrase'); return; }
     if (working.current) return;
     working.current = true; setBusy(true); setError('');
@@ -61,10 +61,10 @@ function PreviewWalletSetup({ onBack, onReady }: { onBack: () => void; onReady: 
   }, []);
 
   if (step === 'choice') return <Choice onBack={back} onPick={(p) => go(p === 'create' ? 'warn' : 'restore')} network={network} onNetwork={setNetwork} />;
-  if (step === 'warn') return <Warn key={nonce} onBack={busy ? () => {} : back} onNext={generate} busy={busy} error={error} mainnet={IS_NATIVE_ANDROID && network === 0} />;
-  if (step === 'phrase') return <Phrase key={nonce} onBack={back} tokens={IS_NATIVE_ANDROID ? nativeWords : undefined} onNext={() => { setNativeWords([]); onReady('create'); }} />;
+  if (step === 'warn') return <Warn key={nonce} onBack={busy ? () => {} : back} onNext={generate} busy={busy} error={error} mainnet={IS_NATIVE_WALLET && network === 0} />;
+  if (step === 'phrase') return <Phrase key={nonce} onBack={back} tokens={IS_NATIVE_WALLET ? nativeWords : undefined} onNext={() => { setNativeWords([]); onReady('create'); }} />;
 
-  return <Restore key={nonce} onBack={back} onDone={() => onReady('restore')} onRestore={IS_NATIVE_ANDROID ? async (backup, height) => { await nativeEngine().create('', backup, height || '0', network);
+  return <Restore key={nonce} onBack={back} onDone={() => onReady('restore')} onRestore={IS_NATIVE_WALLET ? async (backup, height) => { await nativeEngine().create('', backup, height || '0', network);
 
     const encrypted = await encryptWalletBackup(backup);
 
@@ -142,11 +142,11 @@ function Phrase({ onBack, onNext, tokens }: { onBack: () => void; onNext: () => 
     if (!shown) return;
     try {
       const text = entries.join(' ');
-      if (tokens && IS_NATIVE_ANDROID) await nativeEngine().copyPrivateText(text);
+      if (tokens && IS_NATIVE_WALLET) await nativeEngine().copyPrivateText(text);
       else await Clipboard.setStringAsync(text);
       tap('success'); setCopyErr(false); setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-      if (tokens && !IS_NATIVE_ANDROID) setTimeout(() => { void Clipboard.getStringAsync().then(current => current === text ? Clipboard.setStringAsync('') : undefined).catch(() => undefined); }, 60000);
+      if (tokens && !IS_NATIVE_WALLET) setTimeout(() => { void Clipboard.getStringAsync().then(current => current === text ? Clipboard.setStringAsync('') : undefined).catch(() => undefined); }, 60000);
     }
     catch { setCopyErr(true); }
   };
