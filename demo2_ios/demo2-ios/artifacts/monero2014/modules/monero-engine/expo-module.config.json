@@ -1,0 +1,5 @@
+{
+  "platforms": ["android", "apple"],
+  "apple": { "modules": ["MoneroEngineModule"] },
+  "android": { "modules": ["com.monero2014.engine.MoneroEngineModule"] }
+}
