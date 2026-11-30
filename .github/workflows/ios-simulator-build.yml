@@ -16,12 +16,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-simulator-build-${{ github.ref_name }}
+  group: ios-simulator-build-${{ github.ref_name }}-split
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     env:
       CI: "1"
@@ -158,7 +158,57 @@ jobs:
           Open it in Xcode and sign with your own Apple development team to
           install on iPhone. App Store/TestFlight distribution requires the
           appropriate Apple Developer membership, provisioning and review.
-          Simulator launch checks run only on ARM64 runners.
+          A separate ARM64 job installs the app in Simulator, confirms it stays open,
+          and captures its first screen.
           Funded stagenet receipt/send, Tor and physical-device testing remain
           acceptance requirements. This wallet is experimental, not audited.
           EOF
+
+  simulator-smoke:
+    name: Install and launch the packaged app
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: demo2_ios/demo2-ios
+    steps:
+      - name: Select compatible stable Xcode
+        working-directory: ${{ github.workspace }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          candidates = list(Path("/Applications").glob("Xcode*.app"))
+          def version(path):
+              result = subprocess.check_output(["/usr/libexec/PlistBuddy", "-c", "Print :CFBundleShortVersionString", str(path / "Contents/Info.plist")], text=True)
+              return tuple(map(int, re.findall(r"\d+", result)))
+          compatible = [path for path in candidates if (26,) <= version(path) < (26, 3)]
+          if not compatible:
+              raise SystemExit("Expo 58 needs Xcode 26.0–26.2 on this runner.")
+          selected = max(compatible, key=version)
+          subprocess.run(["sudo", "xcode-select", "-s", str(selected / "Contents/Developer")], check=True)
+          PY
+          xcodebuild -version
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: monero2014-ios-${{ github.run_number }}
+          path: demo2_ios/demo2-ios/generated-artifacts/ios
+      - name: Install and launch app in iOS Simulator
+        run: |
+          APP_ZIP=generated-artifacts/ios/MoneroWallet-simulator.zip
+          test -s "$APP_ZIP"
+          mkdir -p .cache/ios-simulator/Build/Products/Release-iphonesimulator generated-artifacts/ios
+          ditto -x -k "$APP_ZIP" .cache/ios-simulator/Build/Products/Release-iphonesimulator
+          python3 scripts/test-ios-simulator.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: monero2014-ios-launch-${{ github.run_number }}
+          path: demo2_ios/demo2-ios/generated-artifacts/ios/iphone-launch.png
+          if-no-files-found: ignore
+          retention-days: 14
