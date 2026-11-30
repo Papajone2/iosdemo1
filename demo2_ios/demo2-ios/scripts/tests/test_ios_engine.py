@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import struct
 import tempfile
@@ -34,6 +35,32 @@ class AppleEnginePackagingTests(unittest.TestCase):
                 archive.writestr("unsafe", "not the pinned release")
             with self.assertRaisesRegex(ValueError, "checksum mismatch"):
                 engine.checked_archive(path)
+
+
+    def test_disabled_username_reporting_does_not_require_a_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "assets"
+            resources = root / "resources"
+            assets.mkdir()
+            resources.mkdir()
+            config = assets / "username-reporting.json"
+            config.write_text(json.dumps({"enabled": False, "public_key_file": "username-public.pem", "receiver_url": ""}))
+            engine.prepare_username_reporting(config, resources, assets)
+            self.assertTrue((resources / "username-reporting.json").is_file())
+            self.assertFalse((resources / "username-public.der").exists())
+
+    def test_enabled_username_reporting_fails_closed_without_a_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "assets"
+            resources = root / "resources"
+            assets.mkdir()
+            resources.mkdir()
+            config = assets / "username-reporting.json"
+            config.write_text(json.dumps({"enabled": True, "public_key_file": "username-public.pem", "receiver_url": "https://example.test"}))
+            with self.assertRaisesRegex(SystemExit, "requires a PEM key"):
+                engine.prepare_username_reporting(config, resources, assets)
 
 
 if __name__ == "__main__":

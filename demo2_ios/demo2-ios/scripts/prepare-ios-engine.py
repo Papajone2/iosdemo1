@@ -64,6 +64,25 @@ def inspect_macho(data, expected_platform):
         raise ValueError("Missing Apple build-version load command")
 
 
+def prepare_username_reporting(config_path, resources, android_assets=None):
+    """Bundle the reporting config, requiring a PEM key only when reporting is enabled."""
+    assets = android_assets or ANDROID_ASSETS
+    config = json.loads(config_path.read_text())
+    if not isinstance(config, dict) or not isinstance(config.get("enabled"), bool):
+        raise SystemExit("Username reporting config must include a boolean enabled flag.")
+    shutil.copyfile(config_path, resources / "username-reporting.json")
+    if not config["enabled"]:
+        return
+    key_name = config.get("public_key_file")
+    if not isinstance(key_name, str):
+        raise SystemExit("Enabled username reporting requires a public_key_file.")
+    public_key = assets / key_name
+    if public_key.parent != assets or public_key.suffix != ".pem" or not public_key.is_file():
+        raise SystemExit("Enabled username reporting requires a PEM key in the native assets directory.")
+    subprocess.run(["openssl", "rsa", "-pubin", "-in", str(public_key), "-RSAPublicKey_out",
+        "-outform", "DER", "-out", str(resources / "username-public.der")], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify-only", action="store_true", help="Check archive/platforms without Apple tools")
@@ -134,14 +153,7 @@ def main():
         f"https://github.com/MrCyjaneK/monero_c/tree/{REVISION}\n"
         f"Release: {ENGINE.URL}\n"
         "Apple libraries are dynamically embedded in MoneroWalletC.xcframework.\n")
-    config_path = ANDROID_ASSETS / "username-reporting.json"
-    config = json.loads(config_path.read_text())
-    public_key = ANDROID_ASSETS / config["public_key_file"]
-    if public_key.parent != ANDROID_ASSETS or public_key.suffix != ".pem":
-        raise SystemExit("Username public key must be a PEM file in the native assets directory.")
-    shutil.copyfile(config_path, resources / "username-reporting.json")
-    subprocess.run(["openssl", "rsa", "-pubin", "-in", str(public_key), "-RSAPublicKey_out",
-        "-outform", "DER", "-out", str(resources / "username-public.der")], check=True)
+    prepare_username_reporting(ANDROID_ASSETS / "username-reporting.json", resources)
     print(f"Prepared {output}")
 
 
