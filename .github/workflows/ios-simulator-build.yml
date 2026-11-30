@@ -1,0 +1,164 @@
+name: Native iOS Simulator build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios-simulator-build.yml"
+      - "demo2_ios/demo2-ios/artifacts/monero2014/**"
+      - "demo2_ios/demo2-ios/scripts/**"
+      - "demo2_ios/demo2-ios/pnpm-lock.yaml"
+      - "demo2_ios/demo2-ios/pnpm-workspace.yaml"
+      - "demo2_ios/demo2-ios/patches/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-build-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_PUBLIC_DOMAIN: ${{ vars.API_DOMAIN }}
+    defaults:
+      run:
+        working-directory: demo2_ios/demo2-ios
+    steps:
+      - name: Select compatible stable Xcode
+        working-directory: ${{ github.workspace }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import subprocess
+          candidates = list(Path("/Applications").glob("Xcode*.app"))
+          def version(path):
+              result = subprocess.check_output(["/usr/libexec/PlistBuddy", "-c", "Print :CFBundleShortVersionString", str(path / "Contents/Info.plist")], text=True)
+              return tuple(map(int, re.findall(r"\d+", result)))
+          print("Installed Xcode versions:", [(str(path), version(path)) for path in candidates])
+          compatible = [path for path in candidates if (26,) <= version(path) < (26, 3)]
+          if not compatible:
+              raise SystemExit("Expo 58 needs a compatible Xcode 26.0–26.2 installation on this runner.")
+          selected = max(compatible, key=version)
+          print(f"Selected {selected} ({version(selected)})")
+          subprocess.run(["sudo", "xcode-select", "-s", str(selected / "Contents/Developer")], check=True)
+          PY
+          xcodebuild -version
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+          cache-dependency-path: demo2_ios/demo2-ios/pnpm-lock.yaml
+      - name: Install dependencies and verify shared wallet
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec tsc --build lib/api-client-react
+          pnpm --filter @workspace/monero2014 run typecheck
+          node --experimental-strip-types --test artifacts/monero2014/lib/*.test.mjs
+          python3 -m unittest discover -s scripts/tests -p 'test_ios_engine.py'
+      - name: Verify and package pinned Apple engine
+        run: python3 scripts/prepare-ios-engine.py
+      - name: Generate iPhone application
+        working-directory: demo2_ios/demo2-ios/artifacts/monero2014
+        run: |
+          pnpm exec expo prebuild --platform ios --clean --no-install
+          ruby ../../scripts/configure-ios-tests.rb
+          cd ios
+          pod install
+      - name: Export iOS JavaScript
+        working-directory: demo2_ios/demo2-ios/artifacts/monero2014
+        run: pnpm exec expo export --platform ios --output-dir ../../generated-artifacts/ios-bundle
+      - name: Compile unsigned iPhone archive
+        run: |
+          mkdir -p generated-artifacts/ios
+          set -o pipefail
+          xcodebuild -workspace artifacts/monero2014/ios/MoneroWallet.xcworkspace \
+            -scheme MoneroWallet -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/generated-artifacts/ios/MoneroWallet.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO archive | tee generated-artifacts/ios/device-build.log
+      - name: Compile Apple Silicon iPhone simulator
+        run: |
+          set -o pipefail
+          xcodebuild -workspace artifacts/monero2014/ios/MoneroWallet.xcworkspace \
+            -scheme MoneroWallet -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$PWD/.cache/ios-simulator" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ENABLE_TESTABILITY=YES build \
+            | tee generated-artifacts/ios/simulator-build.log
+          ditto -c -k --keepParent .cache/ios-simulator/Build/Products/Release-iphonesimulator/MoneroWallet.app \
+            generated-artifacts/ios/MoneroWallet-simulator.zip
+      - name: Boot and smoke-test on an Apple Silicon simulator
+        if: runner.arch == 'ARM64'
+        run: |
+          python3 scripts/test-ios-simulator.py
+          DEVICE=$(cat generated-artifacts/ios/simulator-udid.txt)
+          set -o pipefail
+          xcodebuild -workspace artifacts/monero2014/ios/MoneroWallet.xcworkspace \
+            -scheme MoneroWallet -configuration Release \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
+            -derivedDataPath "$PWD/.cache/ios-simulator" \
+            -resultBundlePath "$PWD/generated-artifacts/ios/WalletEngineTests.xcresult" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ENABLE_TESTABILITY=YES \
+            -only-testing:MoneroWalletTests/WalletEngineTests test | tee generated-artifacts/ios/native-tests.log
+      - name: Diagnose read-only native node connectivity without funds
+        if: runner.arch == 'ARM64'
+        timeout-minutes: 5
+        run: |
+          DEVICE=$(cat generated-artifacts/ios/simulator-udid.txt)
+          set -o pipefail
+          xcodebuild -workspace artifacts/monero2014/ios/MoneroWallet.xcworkspace \
+            -scheme MoneroWallet -configuration Release \
+            -destination "platform=iOS Simulator,id=$DEVICE" \
+            -derivedDataPath "$PWD/.cache/ios-simulator" \
+            -resultBundlePath "$PWD/generated-artifacts/ios/WalletNodeConnectivityTests.xcresult" \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 90 \
+            -maximum-test-execution-time-allowance 120 \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- ENABLE_TESTABILITY=YES \
+            -only-testing:MoneroWalletTests/WalletNodeConnectivityTests test | tee generated-artifacts/ios/node-connectivity.log
+      - name: Record native onboarding UI test without secrets
+        if: runner.arch == 'ARM64'
+        run: python3 scripts/record-ios-ui-test.py
+      - name: Package unsigned archive and build instructions
+        run: |
+          ditto -c -k --keepParent generated-artifacts/ios/MoneroWallet.xcarchive \
+            generated-artifacts/ios/MoneroWallet-unsigned.xcarchive.zip
+          rm -rf generated-artifacts/ios/MoneroWallet.xcarchive
+          cp artifacts/monero2014/IOS.md generated-artifacts/ios/
+          cp artifacts/monero2014/modules/monero-engine/THIRD-PARTY.md generated-artifacts/ios/
+          cd generated-artifacts/ios
+          shasum -a 256 *.zip > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: monero2014-ios-${{ github.run_number }}
+          path: demo2_ios/demo2-ios/generated-artifacts/ios/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Explain signing and acceptance scope
+        run: |
+          cat >> "${GITHUB_STEP_SUMMARY}" <<'EOF'
+          ## Native iOS build
+          Includes an unsigned physical-iPhone Xcode archive and an ARM64
+          simulator app. The unsigned archive is NOT an installable IPA.
+          Open it in Xcode and sign with your own Apple development team to
+          install on iPhone. App Store/TestFlight distribution requires the
+          appropriate Apple Developer membership, provisioning and review.
+          Simulator launch checks run only on ARM64 runners.
+          Funded stagenet receipt/send, Tor and physical-device testing remain
+          acceptance requirements. This wallet is experimental, not audited.
+          EOF
