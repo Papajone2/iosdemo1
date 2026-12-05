@@ -102,7 +102,7 @@ function Choice({ onBack, onPick, network, onNetwork }: { onBack: () => void; on
         <Text style={{ fontFamily: F.m, fontSize: 15, color: '#C7C7CC' }}>{t('Restore with a recovery phrase')}</Text>
       </Pressable>
       <View style={{ flex: 1, minHeight: 24 }} />
-      <Text testID="setup-footer" style={{ fontFamily: F.m, fontSize: 13.5, color: '#6E6E73', textAlign: 'center', marginBottom: Math.max(4, ins.bottom - 4) }}>{t('Made by monero2014.com')}</Text>
+      <Text testID="setup-footer" style={{ fontFamily: F.m, fontSize: 13.5, color: '#6E6E73', textAlign: 'center', marginBottom: Math.max(4, ins.bottom - 4) }}>{t('Made by moneroios.com')}</Text>
     </SetupPage>
   );
 }

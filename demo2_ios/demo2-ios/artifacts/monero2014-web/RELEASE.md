@@ -20,7 +20,7 @@ This website is a **stagenet development test**, not a mainnet wallet or a Play 
 3. Independently review wallet cryptography, supply-chain dependencies, transaction flow, backup restoration, interruption recovery, device loss, network failures, and privacy claims.
 4. Verify funded stagenet incoming and outgoing transactions, fee accuracy, confirmation handling, repeated sends, insufficient unlocked funds, multiple wallet recovery, and long syncs on physical Android devices.
 5. Build and sign a release AAB, configure the final Android target/API levels and signing custody, and complete applicable Play testing requirements.
-6. Publish an accurate privacy policy on monero2014.com covering actual operator practices; finish Play Data safety, Financial features, app-content declarations and any applicable jurisdictional requirements.
+6. Publish an accurate privacy policy on moneroios.com covering actual operator practices; finish Play Data safety, Financial features, app-content declarations and any applicable jurisdictional requirements.
    Google's current declaration includes an additional option for non-custodial software wallets; select it only if the final release qualifies. Do not assume every wallet needs an exchange license, or that this option replaces local legal requirements.
 7. Verify all third-party licenses and retain required attribution, including monero-ts and its Monero engine dependencies.
 

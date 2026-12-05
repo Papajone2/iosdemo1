@@ -38,7 +38,7 @@ function PreviewEngineScreen() {
           </View>
         </Card>
       ))}
-      <Btn label={t('Follow progress at monero2014.com')} icon="external-link" variant="ink" onPress={() => WebBrowser.openBrowserAsync(WEBSITE_LINKS.home).catch(() => {})} />
+      <Btn label={t('Follow progress at moneroios.com')} icon="external-link" variant="ink" onPress={() => WebBrowser.openBrowserAsync(WEBSITE_LINKS.home).catch(() => {})} />
     </ScrollView>
   );
 }
