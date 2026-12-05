@@ -61,7 +61,7 @@ export function OnboardSlide({ testID, title, body, active, onDot, onNext, topRi
 
           <View style={[st.foot, { top: footY - 10, left: w * 0.07, width: w * 0.86 }]}>
             <View style={st.rule} />
-            <Text testID="onboard-footer" style={{ fontFamily: F.m, fontSize: Math.min(w * 0.034, 16), color: '#9A9A9A' }}>{t('Made by monero2014.com')}</Text>
+            <Text testID="onboard-footer" style={{ fontFamily: F.m, fontSize: Math.min(w * 0.034, 16), color: '#9A9A9A' }}>{t('Made by moneroios.com')}</Text>
             <View style={st.rule} />
           </View>
           {topRight ? <View style={{ position: 'absolute', top: ins.top + 10, right: 16 }}>{topRight}</View> : null}

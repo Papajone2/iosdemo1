@@ -131,7 +131,7 @@ export default function SettingsPage() {
         <div className="space-y-2 px-5 py-4 text-[13.5px] leading-relaxed text-muted-foreground">
           <p>Your keys are created and encrypted in this browser. The server only relays public blockchain data and prices; it never sees your keys, phrase or password.</p>
           <p>This is a stagenet test build. Use test coins only.</p>
-          <a href="https://monero2014.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary" data-testid="link-website">monero2014.com <ExternalLink className="h-3.5 w-3.5" /></a>
+          <a href="https://moneroios.com" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary" data-testid="link-website">moneroios.com <ExternalLink className="h-3.5 w-3.5" /></a>
         </div>
       </Section>
 
